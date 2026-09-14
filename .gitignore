@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+input/
+output/
+headswap_templates/
+*.safetensors
+*.latent
+*.mp4
+*.mov
+*.zip
