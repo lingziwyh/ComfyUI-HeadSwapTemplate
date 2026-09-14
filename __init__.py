@@ -1,7 +1,7 @@
 import hashlib
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import torch
 from safetensors.torch import save_file, load_file
@@ -10,8 +10,10 @@ from comfy.nested_tensor import NestedTensor
 
 
 def template_dir(name):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,96}", name):
-        raise ValueError("Template name must contain only letters, digits, _ or -")
+    if (not re.fullmatch(r"[\w .-]{1,96}", name)
+            or name in (".", "..") or name.endswith((".", " "))
+            or PureWindowsPath(name).is_reserved()):
+        raise ValueError("Use 1-96 letters (including Chinese), digits, spaces, _, - or dots; no trailing dot/space, reserved names or paths")
     root = (Path(folder_paths.get_input_directory()) / "headswap_templates").resolve()
     path = (root / name).resolve()
     if path.parent != root:

@@ -70,9 +70,17 @@ class TemplateTests(unittest.TestCase):
             hst.HSTLoadTemplate().load("test")
 
     def test_path_traversal_is_rejected(self):
-        for value in ("../escape", "a/b", "a\\b", "", "a" * 97):
+        for value in ("../escape", "a/b", "a\\b", "", "a" * 97, ".", "..", "a.", "a ", "CON", "NUL.txt", "a:b"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 hst.template_dir(value)
+
+    def test_dotted_and_chinese_names_roundtrip(self):
+        for name in ("male.saishi.6888.shot1", "男角色 模板.v1"):
+            with self.subTest(name=name):
+                hst.HSTSaveTemplate().save(name, self.latent, self.frames, self.boxes, 4, 30, "{}")
+                result = hst.HSTLoadTemplate().load(name)
+                self.assertTrue(torch.equal(result[1], self.frames))
+                self.assertEqual(result[2], self.boxes)
 
     def test_misaligned_bbox_is_rejected_before_write(self):
         with self.assertRaisesRegex(ValueError, "frame counts differ"):

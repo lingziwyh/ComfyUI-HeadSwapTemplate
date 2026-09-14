@@ -22,7 +22,7 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 | 输入 | 连接内容 |
 | --- | --- |
-| `template_name` | 唯一模板版本名，只允许字母、数字、下划线和连字符 |
+| `template_name` | 唯一模板版本名，支持中文、字母、数字、点号、内部空格、下划线和连字符；最长 96 字符，不能以点或空格结尾，不能使用系统保留名或路径 |
 | `av_latent` | 采样器前的完整 LATENT，包含 samples、noise_mask 及额外字段；支持 ComfyUI 音视频 NestedTensor |
 | `original_images` | 与 latent/bbox 对齐的回贴背景帧，包含已有的倒序、尺寸处理和末帧补齐 |
 | `bboxes` | Subject Crop 的 bbox 输出，单个框字典或逐帧框列表 |
