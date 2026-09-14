@@ -10,10 +10,13 @@ from comfy.nested_tensor import NestedTensor
 
 
 def template_dir(name):
+    path = Path(name)
+    if path.is_absolute():
+        return path.resolve()
     if (not re.fullmatch(r"[\w .-]{1,96}", name)
             or name in (".", "..") or name.endswith((".", " "))
             or PureWindowsPath(name).is_reserved()):
-        raise ValueError("Use 1-96 letters (including Chinese), digits, spaces, _, - or dots; no trailing dot/space, reserved names or paths")
+        raise ValueError("Use an absolute template folder path or a 1-96 character template name; no relative paths, trailing dot/space or reserved names")
     root = (Path(folder_paths.get_input_directory()) / "headswap_templates").resolve()
     path = (root / name).resolve()
     if path.parent != root:
@@ -62,10 +65,10 @@ class HSTSaveTemplate:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
-            "template_name": ("STRING", {"default": "female_reverse_v1"}),
+            "template_name": ("STRING", {"default": "female_reverse_v1", "tooltip": "模板名称（默认 input/headswap_templates 下）或模板文件夹的绝对路径。保存时目标文件夹必须不存在。"}),
             "av_latent": ("LATENT",),
             "original_images": ("IMAGE",),
-            "bboxes": ("BOUNDING_BOX",),
+            "bboxes": ("BOUNDING_BOX", {"forceInput": True}),
             "frame_count": ("INT", {"default": 129, "min": 1}),
             "fps": ("FLOAT", {"default": 30.0, "min": 0.01}),
             "recipe_json": ("STRING", {"default": "{}", "multiline": True}),
@@ -114,7 +117,7 @@ class HSTSaveTemplate:
 class HSTLoadTemplate:
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"template_name": ("STRING", {"default": "female_reverse_v1"})}}
+        return {"required": {"template_name": ("STRING", {"default": "female_reverse_v1", "tooltip": "模板名称或模板文件夹的绝对路径；文件夹内需包含 manifest.json、tensors.safetensors 和 bboxes.json。"})}}
     RETURN_TYPES = ("LATENT", "IMAGE", "BOUNDING_BOX", "INT", "INT", "FLOAT")
     RETURN_NAMES = ("av_latent", "original_images", "bboxes", "frame_count", "h3_frames", "fps")
     FUNCTION = "load"

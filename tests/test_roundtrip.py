@@ -87,6 +87,35 @@ class TemplateTests(unittest.TestCase):
             hst.HSTSaveTemplate().save("test", self.latent, self.frames, self.boxes[:2], 4, 30, "{}")
         self.assertFalse(hst.template_dir("test").exists())
 
+    def test_absolute_path_roundtrip_and_no_overwrite(self):
+        target = Path(self.temp.name) / "Desktop" / "中文 模板.v1"
+        name = str(target)
+        saved = hst.HSTSaveTemplate().save(name, self.latent, self.frames, self.boxes, 4, 30, "{}")
+        self.assertEqual(saved["result"], (name,))
+        self.assertEqual(hst.template_dir(name), target.resolve())
+        loaded = hst.HSTLoadTemplate().load(name)
+        self.assertTrue(torch.equal(loaded[1], self.frames))
+        self.assertEqual(loaded[2:], (self.boxes, 4, 5, 30))
+        for field in ("samples", "noise_mask"):
+            for before, after in zip(self.latent[field].unbind(), loaded[0][field].unbind()):
+                self.assertTrue(torch.equal(before, after))
+        before = (target / "manifest.json").read_bytes()
+        with self.assertRaises(FileExistsError):
+            hst.HSTSaveTemplate().save(name, self.latent, self.frames, self.boxes, 4, 30, "{}")
+        self.assertEqual(before, (target / "manifest.json").read_bytes())
+        self.assertEqual(len(hst.HSTLoadTemplate.IS_CHANGED(name)), 3)
+
+    def test_named_template_can_be_moved_and_loaded_by_absolute_path(self):
+        self.save()
+        target = Path(self.temp.name) / "已移动模板"
+        hst.template_dir("test").rename(target)
+        loaded = hst.HSTLoadTemplate().load(target.as_posix())
+        self.assertTrue(torch.equal(loaded[1], self.frames))
+        self.assertEqual(loaded[2], self.boxes)
+        (target / "bboxes.json").write_text("[]", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+            hst.HSTLoadTemplate().load(str(target))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,7 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 | 输入 | 连接内容 |
 | --- | --- |
-| `template_name` | 唯一模板版本名，支持中文、字母、数字、点号、内部空格、下划线和连字符；最长 96 字符，不能以点或空格结尾，不能使用系统保留名或路径 |
+| `template_name` | 模板名称或模板文件夹的绝对路径。名称支持中文、字母、数字、点号、内部空格、下划线和连字符，最长 96 字符，不能以点或空格结尾或使用系统保留名；不接受相对路径 |
 | `av_latent` | 采样器前的完整 LATENT，包含 samples、noise_mask 及额外字段；支持 ComfyUI 音视频 NestedTensor |
 | `original_images` | 与 latent/bbox 对齐的回贴背景帧，包含已有的倒序、尺寸处理和末帧补齐 |
 | `bboxes` | Subject Crop 的 bbox 输出，单个框字典或逐帧框列表 |
@@ -30,11 +30,13 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 | `fps` | 输出帧率 |
 | `recipe_json` | 可选说明和配方的 JSON 文本，默认填 `{}`；内容会明文保存 |
 
-运行一次，将模板保存到 `ComfyUI/input/headswap_templates/<template_name>/`。同名目录已存在时拒绝覆盖；修改模板时使用新版本名。未完成的导出目录也会保留，重试请使用新名称。
+填写名称时，将模板保存到 `ComfyUI/input/headswap_templates/<template_name>/`；填写绝对路径时，直接保存到指定文件夹，自动创建缺失的父目录。目标目录已存在时拒绝覆盖；修改模板时使用新名称或新路径。未完成的导出目录也会保留，重试请使用新名称。
+
+例如两个节点的 `template_name` 都可以填 `秋日女模板.v1`，或 `C:\Users\Admin\Desktop\秋日女模板.v1`（也支持 Windows 正斜杠路径）。直接填文件夹路径，不加引号，不填 `manifest.json` 文件路径。绝对路径指向运行 ComfyUI 的机器。
 
 ### HeadSwap 加载预制模板 / HSTLoadTemplate
 
-填写同一 `template_name`，输出依次为：
+填写同一模板名称或绝对路径。旧模板也可以将整个文件夹移动到桌面，再填写新文件夹的绝对路径加载，无需修改内部 manifest。三个数据文件必须放在一起。输出依次为：
 
 1. `av_latent` → 采样器的 latent 输入。
 2. `original_images` → Subject Uncrop 的背景输入。
