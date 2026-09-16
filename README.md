@@ -14,7 +14,7 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 使用已安装的节点热重载工具加载后刷新前端，或重启 ComfyUI。
 
-依赖现有 ComfyUI 环境中的 PyTorch、safetensors 和 `comfy.nested_tensor.NestedTensor`，Python 3.11+。本节点包不包含模型。若使用下面的换头流程，还需安装 MaskVidExperiments 及原工作流的模型和节点。
+依赖现有 ComfyUI 环境中的 PyTorch、safetensors 和 `comfy.nested_tensor.NestedTensor`，Python 3.10+（同时需满足所用 ComfyUI 和依赖的版本要求）。本节点包不包含模型。若使用下面的换头流程，还需安装 MaskVidExperiments 及原工作流的模型和节点。
 
 ## 两个节点
 

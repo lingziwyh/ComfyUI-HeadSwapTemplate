@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -31,6 +32,23 @@ class TemplateTests(unittest.TestCase):
 
     def save(self):
         hst.HSTSaveTemplate().save("test", self.latent, self.frames, self.boxes, 4, 30, '{"order":"reverse"}')
+
+    def test_digest_without_file_digest(self):
+        path = Path(self.temp.name) / "data.bin"
+        with patch.dict(hashlib.__dict__):
+            hashlib.__dict__.pop("file_digest", None)
+            for data in (b"", b"abc", bytes(range(256)) * 8192 + b"tail"):
+                with self.subTest(size=len(data)):
+                    path.write_bytes(data)
+                    self.assertEqual(hst.digest(path), hashlib.sha256(data).hexdigest())
+
+    def test_roundtrip_without_file_digest(self):
+        with patch.dict(hashlib.__dict__):
+            hashlib.__dict__.pop("file_digest", None)
+            self.save()
+            loaded = hst.HSTLoadTemplate().load("test")
+        self.assertTrue(torch.equal(loaded[1], self.frames))
+        self.assertEqual(loaded[2:], (self.boxes, 4, 5, 30))
 
     def test_full_roundtrip(self):
         self.save()
