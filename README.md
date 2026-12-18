@@ -36,13 +36,13 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 ### HeadSwap 加载预制模板 / HSTLoadTemplate
 
-填写同一模板名称或绝对路径。旧模板也可以将整个文件夹移动到桌面，再填写新文件夹的绝对路径加载，无需修改内部 manifest。三个数据文件必须放在一起。输出依次为：
+填写同一模板名称或绝对路径。新旧模板均可整目录移动，加载时填写新路径即可。输出依次为：
 
 1. `av_latent` → 采样器的 latent 输入。
 2. `original_images` → Subject Uncrop 的背景输入。
 3. `bboxes` → Subject Uncrop 的 bbox 输入。
 4. `frame_count` → 最终截取帧数。
-5. `h3_frames` → H3 条件节点的长度（缓存背景批次的帧数，节点本身不执行补帧）。
+5. `h3_frames` → H3 条件节点的长度，包含末帧补齐。
 6. `fps` → 视频输出帧率。
 
 角色图及其 H3/Qwen 条件编码仍然需要每张执行。模型采样、生成结果的 VAE 解码、回贴和超分也继续在线执行。
@@ -67,6 +67,9 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 ## 数据格式与验证
 
+- 新模板（schema 2）将原始 MP4 逐字节复制为 `source.mp4`。文件包含**完整视频和原有音轨**，即使工作流只取其中几帧。移动模板时需复制整个目录。加载时无需原输入目录。
+- 保存节点沿 `original_images` 的连线自动查找输入目录中的 `VHS_LoadVideo`，无需修改工作流。可复现跳帧、抽帧、截取帧数、倒序、nearest-exact 缩放和重复末帧。通过 OpenCV 的 FFmpeg 后端解码，保存前逐帧与输入背景比对，加载时校验视频和解码结果。若加载时不一致，请检查 OpenCV 版本和模板完整性。
+- 旧模板（schema 1）继续直接读取完整背景张量。保存时找不到适用的 MP4、缺少 OpenCV 或无法精确复现画面时，自动保存为此格式。查看节点执行结果中的 `MP4 + Latent` 或 `Full frames + Latent (legacy)` 区分两种格式。旧版插件无法加载 schema 2。
 - `tensors.safetensors`：按原 dtype 保存 tensor，不额外量化；保存后逐项读取并检查 shape、dtype 和数值完全一致。
 - `bboxes.json`：完整 bbox 结构。
 - `manifest.json`：schema 版本、数据结构、帧数、帧率、配方和数据文件 SHA-256。最后写入，作为导出完成标记。
@@ -79,7 +82,7 @@ git clone https://github.com/lingziwyh/ComfyUI-HeadSwapTemplate.git
 
 已在 ComfyUI 0.35.1、Python 3.11.9、PyTorch 2.9.1+cu130、MiniMax H3 + MaskVidExperiments 的本地工作流验证：预制数据原值往返一致，缓存链成功生成 129 帧、30 fps 的无音频视频。
 
-这是功能已验证的第一版，尚未进行大规模并发和跨版本兼容性验证。背景按完整精度保存，文件可能达到 GB 级；加载时也需要相应内存和校验时间。复用依靠 ComfyUI 自身的节点缓存，其生存期由 ComfyUI 管理。
+MP4 模板节省磁盘空间，加载时仍需解码、校验并在内存中还原完整背景。复用依靠 ComfyUI 自身的节点缓存，其生存期由 ComfyUI 管理。
 
 固定视频/mask、截取与倒序规则、尺寸、裁剪或 mask 参数、视频/音频 VAE 改变后应重新预制。移动机器时复制整个模板目录，并保持匹配的运行环境。缓存不包含模型权重。
 

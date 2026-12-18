@@ -117,5 +117,94 @@ class TemplateTests(unittest.TestCase):
             hst.HSTLoadTemplate().load(str(target))
 
 
+@unittest.skipIf(hst.cv2 is None, "MP4 support requires OpenCV")
+class MP4Tests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.start_input = patch.object(hst.folder_paths, "get_input_directory", return_value=tmp.name)
+        self.start_input.start()
+        self.addCleanup(self.start_input.stop)
+        self.video = Path(tmp.name) / "原片 1.mp4"
+        cv = hst.cv2
+        writer = cv.VideoWriter(str(self.video), cv.VideoWriter_fourcc(*"mp4v"), 30, (32, 24))
+        self.assertTrue(writer.isOpened())
+        for i in range(7):
+            writer.write(torch.full((24, 32, 3), i * 30, dtype=torch.uint8).numpy())
+        writer.release()
+        cap = cv.VideoCapture(str(self.video))
+        frames = []
+        for _ in range(7):
+            ok, frame = cap.read()
+            self.assertTrue(ok)
+            frames.append(torch.from_numpy(cv.cvtColor(frame, cv.COLOR_BGR2RGB)).float() / 255)
+        cap.release()
+        self.images = torch.stack([frames[i][1::2, 1::2] for i in (5, 3, 1, 1, 1)])
+        self.latent = {"samples": hst.NestedTensor([torch.rand(1, 2), torch.rand(1, 3)]),
+                       "noise_mask": torch.rand(3, 2)}
+        self.boxes = [{"x": i} for i in range(5)]
+        self.graph = {
+            "mask": {"class_type": "VHS_LoadVideo", "inputs": {"video": "mask.mp4"}},
+            "src": {"class_type": "VHS_LoadVideo", "inputs": {
+                "video": self.video.name, "skip_first_frames": 1, "select_every_nth": 2}},
+            "rev": {"class_type": "ReverseImageBatch", "inputs": {"images": ["src", 0]}},
+            "resize": {"class_type": "ImageResizeKJv2", "inputs": {"image": ["rev", 0]}},
+            "pad": {"class_type": "ImageBatch", "inputs": {"image1": ["resize", 0]}},
+            "cut": {"class_type": "GetImageRangeFromBatch", "inputs": {"images": ["pad", 0]}},
+            "save": {"class_type": "HSTSaveTemplate", "inputs": {"original_images": ["cut", 0]}},
+        }
+        self.path = hst.template_dir("compact")
+
+    def save(self):
+        hst.HSTSaveTemplate().save("compact", self.latent, self.images, self.boxes, 3, 30,
+                                   '{"file":"wrong.mp4"}', self.graph, "save")
+        return json.loads((self.path / "manifest.json").read_text(encoding="utf-8"))
+
+    def test_compact_template_is_self_contained(self):
+        meta = self.save()
+        self.assertEqual(meta["schema"], 2)
+        self.assertNotIn("original_images", meta["data"]["items"])
+        self.assertEqual(len(meta["tensors"]), 3)
+        self.assertEqual(self.video.read_bytes(), (self.path / "source.mp4").read_bytes())
+        self.assertEqual(len(hst.HSTLoadTemplate.IS_CHANGED("compact")), 4)
+        self.video.unlink()
+        moved = self.path.rename(self.path.parent / "新位置")
+        latent, images, boxes, count, padded, fps = hst.HSTLoadTemplate().load(str(moved))
+        self.assertTrue(torch.equal(images, self.images))
+        self.assertEqual((boxes, count, padded, fps), (self.boxes, 3, 5, 30))
+        self.assertTrue(torch.equal(latent["noise_mask"], self.latent["noise_mask"]))
+        for a, b in zip(latent["samples"].unbind(), self.latent["samples"].unbind()):
+            self.assertTrue(torch.equal(a, b))
+
+    def test_mismatched_frames_fall_back_to_lossless_legacy(self):
+        self.images[1, 0, 0, 0] = 0.123
+        self.assertEqual(self.save()["schema"], 1)
+        self.assertFalse((self.path / "source.mp4").exists())
+        self.assertTrue(torch.equal(hst.HSTLoadTemplate().load("compact")[1], self.images))
+
+    def test_mismatched_padding_falls_back(self):
+        self.images[-1].zero_()
+        self.assertEqual(self.save()["schema"], 1)
+
+    def test_corrupt_source_is_rejected(self):
+        self.save()
+        (self.path / "source.mp4").write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "checksum mismatch: source.mp4"):
+            hst.HSTLoadTemplate().load("compact")
+
+    def test_changed_order_is_rejected(self):
+        meta = self.save()
+        meta["background"]["reverse"] = False
+        (self.path / "manifest.json").write_text(json.dumps(meta), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "decoded frames differ"):
+            hst.HSTLoadTemplate().load("compact")
+
+    def test_missing_source_is_rejected(self):
+        self.save()
+        (self.path / "source.mp4").unlink()
+        with self.assertRaises(FileNotFoundError):
+            hst.HSTLoadTemplate().load("compact")
+
+
 if __name__ == "__main__":
     unittest.main()
